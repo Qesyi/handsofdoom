@@ -1,40 +1,46 @@
 # Hands of Doom
 
-A stress-relief, first-person destruction game you play with your bare hands. Your webcam tracks your hands, and you tear down houses, trees and whole towns with hand-sign spells and real physics. It runs in the browser.
+**Destroy a whole town with your bare hands.** A browser game you control with your webcam: hand signs cast spells, and everything you hit breaks apart with real physics.
 
-A game by Ameer Aqasyah.
+### [Play it live: handsofdoom.ameeraqasyah.dev](https://handsofdoom.ameeraqasyah.dev)
 
-## Play
+![Hands of Doom home screen](docs/screenshot.png)
 
-Open the live site (add your link here), click **Play now**, and allow the webcam. You need a desktop browser with a webcam and an internet connection (the hand-tracking model is downloaded on first use). No webcam? The mouse and keyboard work too.
+*Best on a desktop browser with a webcam. No webcam? The mouse and keyboard work too.*
+
+## What it is
+
+I wanted a stress-relief game that feels physical, so I made one where your hands are the controller. You stand in the middle of a town, forest or mountain and tear it down: slice buildings with a blade drawn in the air, set them on fire, call lightning, shake the ground, or lift rubble with telekinesis. It runs entirely in the browser, with no install and no backend.
+
+## What I built
+
+- **Hand tracking and gesture recognition.** MediaPipe landmarks feed my own recognizer for pinch, fist, open palm and finger signs, with hysteresis so signs don't flicker. Sign *combos* (for example rock-on, open palm, two fingers) switch the active spell.
+- **Real-time destruction.** Buildings are built from thousands of chunks with a support graph, so they tip, collapse and shatter when you cut their supports. Slices, fire, lightning, an earthquake shockwave and thrown debris all feed the same destruction system.
+- **Physics.** Rapier (WASM) runs rigid bodies for every loose piece, with a cap on live bodies to keep frame times steady.
+- **Five maps, built in code.** Village Square, Pine Forest, Desert Ruins, Sunset City and Moonlit Mountain. Prefab buildings, procedural textures and data-driven placement, with no external art assets.
+- **Polish.** Procedural sound, screen shake, dust and fire effects, scoring with combos, timed and sandbox modes, and a landing page that renders the live game as its background.
+- **Deployment.** A GitHub Actions workflow builds the site and publishes it with GitHub Pages.
+
+## Tech
+
+JavaScript (ES modules), Three.js, Rapier (WASM), MediaPipe Hand Landmarker, Vite, GitHub Actions and GitHub Pages.
+
+## Challenges I solved
+
+- **Unreliable gestures.** A "call me" hand looks half like a fist to a naive detector. I match finger patterns before generic poses, and use different thresholds for entering and leaving a sign.
+- **Spells that were hard to remember.** My first version gave every spell its own sign. Playtesting showed that was clumsy, so I redesigned it as one shared cast sign plus a combo to switch the active spell.
+- **Heavy scenes.** The city has thousands of chunks. Prefabs are checked for floating pieces, damage from big effects is batched, and the body cap is raised only for the duration of an earthquake.
+- **Testing without a GPU or webcam.** I tested physics and gestures headlessly with synthetic hand data, and checked rendering with headless Chrome.
 
 ## Controls
 
 | Action | Hand | Mouse / keys |
 | --- | --- | --- |
-| Slice | Pinch, move to draw a blade line, open your hand to cut | Right-drag |
-| Turn around | Fist and drag | Left-drag |
-| Cast the active spell | Two fingers up | Hold `F` and move the mouse |
-| Pick a spell | Sign combo (see below) | `1` to `4` |
-| Menu (maps, spells help, mute, home) | | `Esc` |
-| Restart / mute / hand overlay | | `R` / `M` / `H` |
-
-### Spells
-
-Slicing is always on. One spell is active at a time and is cast with the same two-finger sign. Switch spell by holding each sign of its combo for a moment, one after another:
-
-| Spell | Combo |
-| --- | --- |
-| Fire | Rock on, open palm, two fingers |
-| Lightning | Rock on, two fingers, three fingers |
-| Telekinesis | Rock on, open palm, fist |
-| Earthquake | Rock on, fist, open palm (has a cooldown) |
-
-The in-game menu (`Esc`, Spells tab) shows these with hand diagrams.
-
-### Maps
-
-Village Square, Pine Forest, Desert Ruins, Sunset City and Moonlit Mountain.
+| Slice | Pinch, draw a line, open your hand | Right-drag |
+| Turn | Fist and drag | Left-drag |
+| Cast the active spell | Two fingers up | Hold `F` |
+| Pick a spell | Sign combo (see the in-game Spells tab) | `1` to `4` |
+| Menu, restart, mute | | `Esc`, `R`, `M` |
 
 ## Run it locally
 
@@ -46,12 +52,8 @@ npm run dev      # development server
 npm run build    # production build into dist/
 ```
 
-The webcam only works on `localhost` or over HTTPS.
+The webcam only works on `localhost` or over HTTPS. Pushing to `main` deploys the site through `.github/workflows/pages.yml`.
 
-## Tech
+## Author
 
-Vite, Three.js, Rapier (WASM physics) and MediaPipe Hand Landmarker. Everything is plain JavaScript modules. See `CLAUDE.md` for the project notes and `DESIGN.md` for the landing page design.
-
-## Deploying
-
-Pushing to `main` builds the site and publishes it with GitHub Pages (`.github/workflows/pages.yml`). In the repository, open Settings, then Pages, and set the source to **GitHub Actions** once.
+Built by **Ameer Aqasyah**.
