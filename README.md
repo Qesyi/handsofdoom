@@ -18,6 +18,7 @@ I wanted a stress-relief game that feels physical, so I made one where your hand
 - **Real-time destruction.** Buildings are built from thousands of chunks with a support graph, so they tip, collapse and shatter when you cut their supports. Slices, fire, lightning, an earthquake shockwave and thrown debris all feed the same destruction system.
 - **Physics.** Rapier (WASM) runs rigid bodies for every loose piece, with a cap on live bodies to keep frame times steady.
 - **Five maps, built in code.** Village Square, Pine Forest, Desert Ruins, Sunset City and Moonlit Mountain. Prefab buildings, procedural textures and data-driven placement, with no external art assets.
+- **Graphics.** An HDR post-processing pipeline with bloom, heat haze over fires, god rays, smoke and a vignette, with Low / Medium / High quality levels so it runs on weaker machines.
 - **Polish.** Procedural sound, screen shake, dust and fire effects, scoring with combos, timed and sandbox modes, and a landing page that renders the live game as its background.
 - **Deployment.** A GitHub Actions workflow builds the site and publishes it with GitHub Pages.
 

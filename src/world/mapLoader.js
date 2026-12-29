@@ -70,6 +70,14 @@ export function loadMap(map, scene, camera, renderer) {
 
   const L = map.light;
   root.add(new THREE.HemisphereLight(L.sky, L.ground, L.hemi));
+  // a bright sun disc in the sky (very bright on purpose: bloom and the god rays pick it up). Night maps have the moon instead.
+  const lightDir = new THREE.Vector3(...(map.sky.moon?.dir ?? L.sunPos)).normalize();
+  if (!map.sky.moon) {
+    const sunMat = (k, op) => new THREE.MeshBasicMaterial({ color: new THREE.Color(L.sun).lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(k), fog: false, depthWrite: false, transparent: op < 1, opacity: op, toneMapped: false });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(9, 32), sunMat(7, 1));
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(24, 32), sunMat(1.6, 0.1));
+    for (const m of [glow, disc]) { m.position.copy(lightDir).multiplyScalar(320).add(sky.position); m.lookAt(sky.position); m.renderOrder = -9; m.frustumCulled = false; root.add(m); }
+  }
   const sun = new THREE.DirectionalLight(L.sun, L.sunIntensity);
   sun.position.set(...L.sunPos);
   sun.castShadow = true;
@@ -170,6 +178,7 @@ export function loadMap(map, scene, camera, renderer) {
 
   return {
     map, destruction, heightAt,
+    light: { dir: lightDir, color: map.sky.moon?.color ?? L.sun, rays: map.sky.moon ? 0.5 : 1 },
     dispose() {
       destruction.dispose();
       scene.remove(root);
