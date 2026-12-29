@@ -17,7 +17,6 @@ function make(name, size, draw) {
   if (!x) return null;
   draw(x, size);
   const t = new THREE.CanvasTexture(c);
-  t.name = name; // lets the Cinematic look find which material uses which texture
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;

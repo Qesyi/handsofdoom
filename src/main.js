@@ -10,8 +10,6 @@ import { GestureState } from './tracking/gestures.js';
 import { Game } from './game/game.js';
 import { createHud } from './ui/hud.js';
 import { Dust } from './fx/dust.js';
-import { createPost } from './fx/post.js';
-import { createCinematic } from './fx/cinematic.js';
 import { Shake } from './fx/shake.js';
 import { createSound } from './fx/sound.js';
 import { config as cfg } from './data/config.js';
@@ -39,11 +37,6 @@ await initPhysics(); // loads the physics engine (wasm) before anything is built
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(config.camera.fov, innerWidth / innerHeight, 0.1, 400);
-const post = createPost(renderer, scene, camera);
-const cinematic = createCinematic(renderer, scene);
-let current = null;
-const refreshLook = () => cinematic.apply(current, post.level === 'cinematic');
-post.onChange(refreshLook);
 const look = new LookControl(camera);
 look.bindMouse(renderer.domElement);
 
@@ -63,13 +56,12 @@ addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'm') sound.togg
 const SIGN_ICONS = { rock: '\u{1F918}', fist: '\u270A', open: '\u{1F590}', flame: '\u270C', bolt: '3', pinch: '\u{1F90F}' };
 const SKILLS = Object.keys(cfg.skills.combos);
 let active = cfg.skills.start;
+let current = null;
 let mapId = 'village', mode = 'sandbox';
 function startMap(id, newMode = mode) {
   current?.dispose();
   mapId = id; mode = newMode;
   current = loadMap(getMap(id), scene, camera, renderer);
-  post.setLight(current.light.dir, current.light.color, current.light.rays);
-  refreshLook();
   look.yaw = 0;
   look.pitch = 0;
   look.apply();
@@ -101,7 +93,7 @@ function startMap(id, newMode = mode) {
 const restart = () => { menu.hide(); startMap(mapId, mode); };
 
 const hud = createHud({ onRestart: restart, onMenu: () => menu.show() });
-const menu = createMenu(startMap, new URLSearchParams(location.search).get('mode') === 'timed' ? 'timed' : 'sandbox', { toggleMute: () => sound.toggleMute(), isMuted: () => sound.isMuted(), homeUrl: 'index.html', cycleQuality: () => post.cycle(), getQuality: () => post.quality.label });
+const menu = createMenu(startMap, new URLSearchParams(location.search).get('mode') === 'timed' ? 'timed' : 'sandbox', { toggleMute: () => sound.toggleMute(), isMuted: () => sound.isMuted(), homeUrl: 'index.html' });
 const requested = new URLSearchParams(location.search).get('map');
 if (requested) { startMap(requested, menu.getMode()); menu.hide(); } else startMap('village', menu.getMode()); // village renders behind the menu
 addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) restart(); });
@@ -113,7 +105,6 @@ addEventListener('resize', () => {
   fire.resize();
   tk.resize();
   renderer.setSize(innerWidth, innerHeight);
-  post.setSize(innerWidth, innerHeight);
 });
 
 // --- Hand tracking (starts on a button click, because browsers require a user action for the camera) ---
@@ -228,7 +219,6 @@ document.addEventListener('destroyed', (e) => {
   sound.crack(d.count);
   const bigness = Math.min(2, d.count / 25); // 0 small .. 2 huge
   for (const { pos, color } of d.released) dust.emit(pos, color, 3 + Math.round(bigness * 2), 0.8 + 0.5 * bigness);
-  if (post.quality.smoke && bigness > 0.4 && d.released.length) dust.emitSmoke(d.released[0].pos, d.released[0].color, 2 + Math.round(bigness * 3));
   fovKick = Math.max(fovKick, Math.min(1, d.count / 40) * cfg.fx.fovKick);
 });
 
@@ -280,7 +270,7 @@ renderer.setAnimationLoop(() => {
   if (!menu.isOpen()) game.update(dt);
   if (game.justEnded) { hud.showResults(game); sound.chime(); }
   hud.update(game, dt);
-  post.render(dt, post.quality.haze ? fire.heatPoints() : null);
+  renderer.render(scene, camera);
 });
 
-if (new URLSearchParams(location.search).has('debug')) window.__game = { post, cinematic, game, fire, lightning, quake, tk, combo, dust, shake, sound, recorder, get lastSlice() { return lastSlice; }, tracker, gestures, look, scene, camera, renderer, startMap, get current() { return current; } };
+if (new URLSearchParams(location.search).has('debug')) window.__game = { game, fire, lightning, quake, tk, combo, dust, shake, sound, recorder, get lastSlice() { return lastSlice; }, tracker, gestures, look, scene, camera, renderer, startMap, get current() { return current; } };

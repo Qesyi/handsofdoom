@@ -53,16 +53,12 @@ export function createMenu(onPick, initialMode = 'sandbox', extras = {}) {
     <div class="tabs" role="tablist"><button class="tab on" role="tab" data-t="maps">Maps</button><button class="tab" role="tab" data-t="spells">Spells</button></div>
     <div class="pane" data-p="maps"><div class="modes"></div><div class="hint"></div><div class="cards"></div></div>
     <div class="pane spells" data-p="spells" hidden>${spellsHtml()}</div>
-    <div class="foot"><button class="gfx"></button><button class="mute"></button><a class="home" href="${extras.homeUrl ?? 'index.html'}">Back to homescreen</a><button class="close">Resume</button></div>
+    <div class="foot"><button class="mute"></button><a class="home" href="${extras.homeUrl ?? 'index.html'}">Back to homescreen</a><button class="close">Resume</button></div>
     <div class="credit">A game by Ameer Aqasyah</div>`;
   for (const t of menu.querySelectorAll('.tab')) t.addEventListener('click', () => {
     menu.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
     menu.querySelectorAll('.pane').forEach((p) => { p.hidden = p.dataset.p !== t.dataset.t; });
   });
-  const gfxBtn = menu.querySelector('.gfx');
-  const refreshGfx = () => { gfxBtn.textContent = 'Graphics: ' + (extras.getQuality?.() ?? '-'); };
-  gfxBtn.addEventListener('click', () => { extras.cycleQuality?.(); refreshGfx(); });
-  refreshGfx();
   const muteBtn = menu.querySelector('.mute');
   const refreshMute = () => { muteBtn.textContent = extras.isMuted?.() ? 'Sound: off (unmute)' : 'Sound: on (mute)'; };
   muteBtn.addEventListener('click', () => { extras.toggleMute?.(); refreshMute(); });

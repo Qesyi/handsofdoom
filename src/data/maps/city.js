@@ -7,8 +7,6 @@ export default {
   seed: 3131,
   sky: { top: 0x3a3478, color: 0xff9a62, fogNear: 60, fogFar: 220 },
   light: { sun: 0xff9a52, sunIntensity: 2.7, sunPos: [-60, 26, -50], sky: 0xffb894, ground: 0x6b4c5c, hemi: 0.85 },
-  // Cinematic quality level: real PBR textures + a sunset sky for lighting and reflections (files in public/pbr and public/hdr)
-  cinematic: { hdr: 'venice_sunset_1k.hdr', envIntensity: 0.5, pbr: true },
   terrain: { color: 0x5b5c62, hillHeight: 0, hillRadius: 10, roughness: 0, texture: 'asphalt', textureRepeat: 50 },
   plaza: { radius: 13, color: 0xcfc6b8, inner: 0xe3dccd, texture: 'paving' },
   objects: [

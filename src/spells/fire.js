@@ -49,17 +49,6 @@ export class Fire {
   resize() { this.flames.resize(); this.smoke.resize(); }
   setAim(a) { this.aim = a; }
   get burningCount() { return this.burning.size; }
-  // world positions of chunks that are actively burning (for the heat haze); reuses one array
-  heatPoints() {
-    const out = (this._heat ??= []);
-    out.length = 0;
-    for (const c of this.burning) {
-      if (!c.fire || c.fire.t >= c.fire.dur) continue;
-      const p = this._pos(c, (this._hv ??= new THREE.Vector3()));
-      out.push({ x: p.x, y: p.y + 0.6, z: p.z, h: 1.2 + Math.min(1.6, c.worldRadius) });
-    }
-    return out;
-  }
   takePoints() { const p = this.pendingPoints; this.pendingPoints = 0; return p; }
 
   _pos(chunk, out) { return chunk.state === 'fixed' ? out.copy(chunk.worldCenter) : out.copy(chunk.mesh.position); }

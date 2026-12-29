@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { config } from '../data/config.js';
 
 const TAN = new THREE.Color(0xc9b99a);
-const SMOKE = new THREE.Color(0x4a4744);
 
 // Soft dust puffs. One pooled Points object, fully updated on the CPU (a few hundred particles is cheap).
 export class Dust {
@@ -18,7 +17,6 @@ export class Dust {
     this.life = new Float32Array(n); // seconds left
     this.total = new Float32Array(n);
     this.base = new Float32Array(n);
-    this.smk = new Float32Array(n); // 1 = slow dark smoke, 0 = quick dust
     this.next = 0;
 
     const geo = new THREE.BufferGeometry();
@@ -64,25 +62,6 @@ export class Dust {
       this.col[i * 3] = c.r; this.col[i * 3 + 1] = c.g; this.col[i * 3 + 2] = c.b;
       this.total[i] = this.life[i] = 0.7 + Math.random() * 0.9;
       this.base[i] = (0.5 + Math.random() * 0.7) * (0.6 + 0.5 * Math.min(2, strength));
-      this.smk[i] = 0;
-    }
-  }
-
-  // thick, slow smoke that rises and spreads (collapses, big hits)
-  emitSmoke(pos, color, count, spread = 1.5) {
-    for (let k = 0; k < count; k++) {
-      const i = this.next;
-      this.next = (this.next + 1) % this.max;
-      this.pos[i * 3] = pos.x + (Math.random() - 0.5) * spread;
-      this.pos[i * 3 + 1] = pos.y + Math.random() * 0.6;
-      this.pos[i * 3 + 2] = pos.z + (Math.random() - 0.5) * spread;
-      const a = Math.random() * Math.PI * 2, sp = 0.2 + Math.random() * 0.7;
-      this.vel[i * 3] = Math.cos(a) * sp; this.vel[i * 3 + 1] = 0.8 + Math.random() * 1.2; this.vel[i * 3 + 2] = Math.sin(a) * sp;
-      const c = SMOKE.clone().lerp(color ?? SMOKE, 0.25);
-      this.col[i * 3] = c.r; this.col[i * 3 + 1] = c.g; this.col[i * 3 + 2] = c.b;
-      this.total[i] = this.life[i] = 2.4 + Math.random() * 2.2;
-      this.base[i] = 1.3 + Math.random() * 1.3;
-      this.smk[i] = 1;
     }
   }
 
@@ -91,12 +70,11 @@ export class Dust {
       if (this.life[i] <= 0) { this.alpha[i] = 0; continue; }
       this.life[i] -= dt;
       const t = 1 - Math.max(0, this.life[i]) / this.total[i]; // 0 new -> 1 dead
-      const smoke = this.smk[i] > 0;
-      const drag = Math.max(0, 1 - (smoke ? 0.9 : 2.2) * dt);
+      const drag = Math.max(0, 1 - 2.2 * dt);
       for (let k = 0; k < 3; k++) { this.vel[i * 3 + k] *= drag; this.pos[i * 3 + k] += this.vel[i * 3 + k] * dt; }
-      this.vel[i * 3 + 1] += (smoke ? 0.9 : 0.4) * dt; // dust drifts slightly upward, smoke climbs
-      this.size[i] = this.base[i] * (1 + t * (smoke ? 3.2 : 2.2));
-      this.alpha[i] = smoke ? 0.4 * Math.min(1, t * 8) * Math.pow(1 - t, 1.3) : 0.55 * Math.pow(1 - t, 1.6);
+      this.vel[i * 3 + 1] += 0.4 * dt; // dust drifts slightly upward
+      this.size[i] = this.base[i] * (1 + t * 2.2);
+      this.alpha[i] = 0.55 * Math.pow(1 - t, 1.6);
     }
     const g = this.points.geometry.attributes;
     g.position.needsUpdate = g.aColor.needsUpdate = g.aSize.needsUpdate = g.aAlpha.needsUpdate = true;
