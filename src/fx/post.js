@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // Post-processing: bloom, heat haze over flames, god rays from the sun/moon and a cinematic finish.
@@ -11,8 +12,9 @@ export const QUALITY = {
   low: { label: 'Low', post: false, smoke: false },
   medium: { label: 'Medium', post: true, bloom: 0.26, bloomScale: 0.5, haze: true, rays: 0, smoke: true },
   high: { label: 'High', post: true, bloom: 0.36, bloomScale: 0.75, haze: true, rays: 1, smoke: true },
+  cinematic: { label: 'Cinematic', post: true, bloom: 0.4, bloomScale: 0.75, haze: true, rays: 1.2, smoke: true, ao: true, blur: true, grain: 0.02, aces: true },
 };
-export const QUALITY_ORDER = ['low', 'medium', 'high'];
+export const QUALITY_ORDER = ['low', 'medium', 'high', 'cinematic'];
 const KEY = 'hod.quality';
 const MAX_HEAT = 8;
 
@@ -26,11 +28,12 @@ const FX = {
     uHeatN: { value: 0 },
     uTime: { value: 0 },
     uAspect: { value: 1 },
+    uBlur: { value: new THREE.Vector2() },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform vec2 uSun; uniform vec3 uSunCol; uniform float uRays;
-    uniform vec3 uHeat[${MAX_HEAT}]; uniform int uHeatN; uniform float uTime; uniform float uAspect;
+    uniform vec3 uHeat[${MAX_HEAT}]; uniform int uHeatN; uniform float uTime; uniform float uAspect; uniform vec2 uBlur;
     varying vec2 vUv;
     void main(){
       vec2 uv = vUv;
@@ -44,6 +47,12 @@ const FX = {
         uv += f * 0.0018 * vec2(sin(uv.y * 85.0 + uTime * 8.0), cos(uv.x * 65.0 + uTime * 6.0 + uv.y * 20.0));
       }
       vec4 col = texture2D(tDiffuse, uv);
+      // camera motion blur: smear along the screen-space turn of the last frame
+      if (dot(uBlur, uBlur) > 1e-8) {
+        vec4 sum = col;
+        for (int i = 1; i < 8; i++) sum += texture2D(tDiffuse, uv - uBlur * (float(i) / 7.0));
+        col = sum / 8.0;
+      }
       // god rays: smear the very bright pixels (sun disc, lit glass) toward the sun, buildings block them
       if (uRays > 0.0) {
         vec2 dir = (uSun - vUv) / 28.0;
@@ -62,10 +71,10 @@ const FX = {
 };
 
 const FINISH = {
-  uniforms: { tDiffuse: { value: null }, uAspect: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, uAspect: { value: 1 }, uGrain: { value: 0 }, uTime: { value: 0 } },
   vertexShader: FX.vertexShader,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uAspect; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uAspect; uniform float uGrain; uniform float uTime; varying vec2 vUv;
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
       vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0);
@@ -73,6 +82,7 @@ const FINISH = {
       c.rgb *= mix(0.62, 1.0, v);           // vignette
       float l = dot(c.rgb, vec3(0.3, 0.59, 0.11));
       c.rgb = mix(vec3(l), c.rgb, 1.08);    // a touch more colour
+      c.rgb += (fract(sin(dot(vUv * 1000.0 + fract(uTime) * 100.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * uGrain; // film grain
       gl_FragColor = c;
     }`,
 };
@@ -81,7 +91,9 @@ export function createPost(renderer, scene, camera) {
   let level = 'medium';
   try { const s = localStorage.getItem(KEY); if (QUALITY[s]) level = s; } catch { /* storage may be blocked */ }
 
-  let composer = null, bloom = null, fx = null, finish = null;
+  let composer = null, bloom = null, fx = null, finish = null, gtao = null;
+  const prevFwd = new THREE.Vector3(0, 0, -1), fwd = new THREE.Vector3(), blurV = new THREE.Vector3();
+  const listeners = [];
   const size = new THREE.Vector2();
   const v = new THREE.Vector3();
   const sunDir = new THREE.Vector3(0, 1, 0), sunCol = new THREE.Color(1, 0.8, 0.5);
@@ -95,6 +107,14 @@ export function createPost(renderer, scene, camera) {
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(innerWidth, innerHeight);
     composer.addPass(new RenderPass(scene, camera));
+    if (QUALITY[level].ao) {
+      gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+      gtao.output = GTAOPass.OUTPUT.Default;
+      gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 2, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      gtao.blendIntensity = 0.9;
+      composer.addPass(gtao);
+    } else gtao = null;
     fx = new ShaderPass(FX);
     composer.addPass(fx);
     bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.4, 0.5, 1.0);
@@ -118,7 +138,11 @@ export function createPost(renderer, scene, camera) {
     if (!QUALITY[l]) return level;
     level = l;
     try { localStorage.setItem(KEY, l); } catch { /* ignore */ }
-    if (QUALITY[l].post) { if (!composer) build(); else apply(); } else { composer?.dispose(); composer = null; }
+    // toneMapping: Cinematic uses the filmic ACES curve, the others keep the colour-true neutral one
+    renderer.toneMapping = QUALITY[l].aces ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = QUALITY[l].aces ? 0.95 : 1.05;
+    if (QUALITY[l].post) build(); else { composer?.dispose(); composer = null; }
+    for (const f of listeners) f(l);
     return level;
   }
 
@@ -136,7 +160,14 @@ export function createPost(renderer, scene, camera) {
     if (!composer) { renderer.render(scene, camera); return; }
     time += dt;
     const q = QUALITY[level], u = fx.uniforms;
-    u.uTime.value = time;
+    u.uTime.value = finish.uniforms.uTime.value = time;
+    finish.uniforms.uGrain.value = q.grain ?? 0;
+    if (q.blur) {
+      camera.getWorldDirection(fwd);
+      blurV.copy(prevFwd).multiplyScalar(10).add(camera.position).project(camera); // where last frame's view centre is now
+      u.uBlur.value.set(blurV.x * 0.5, blurV.y * 0.5).multiplyScalar(0.8).clampLength(0, 0.05);
+      prevFwd.copy(fwd);
+    } else u.uBlur.value.set(0, 0);
     u.uAspect.value = finish.uniforms.uAspect.value = innerWidth / innerHeight;
     u.uSunCol.value.copy(sunCol);
     // sun on screen
@@ -172,7 +203,7 @@ export function createPost(renderer, scene, camera) {
 
   setQuality(level);
   return {
-    render, setSize, setQuality, setLight,
+    render, setSize, setQuality, setLight, onChange: (f) => listeners.push(f),
     get level() { return level; },
     get quality() { return QUALITY[level]; },
     cycle() { return setQuality(QUALITY_ORDER[(QUALITY_ORDER.indexOf(level) + 1) % QUALITY_ORDER.length]); },

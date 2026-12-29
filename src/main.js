@@ -11,6 +11,7 @@ import { Game } from './game/game.js';
 import { createHud } from './ui/hud.js';
 import { Dust } from './fx/dust.js';
 import { createPost } from './fx/post.js';
+import { createCinematic } from './fx/cinematic.js';
 import { Shake } from './fx/shake.js';
 import { createSound } from './fx/sound.js';
 import { config as cfg } from './data/config.js';
@@ -39,6 +40,10 @@ await initPhysics(); // loads the physics engine (wasm) before anything is built
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(config.camera.fov, innerWidth / innerHeight, 0.1, 400);
 const post = createPost(renderer, scene, camera);
+const cinematic = createCinematic(renderer, scene);
+let current = null;
+const refreshLook = () => cinematic.apply(current, post.level === 'cinematic');
+post.onChange(refreshLook);
 const look = new LookControl(camera);
 look.bindMouse(renderer.domElement);
 
@@ -58,13 +63,13 @@ addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'm') sound.togg
 const SIGN_ICONS = { rock: '\u{1F918}', fist: '\u270A', open: '\u{1F590}', flame: '\u270C', bolt: '3', pinch: '\u{1F90F}' };
 const SKILLS = Object.keys(cfg.skills.combos);
 let active = cfg.skills.start;
-let current = null;
 let mapId = 'village', mode = 'sandbox';
 function startMap(id, newMode = mode) {
   current?.dispose();
   mapId = id; mode = newMode;
   current = loadMap(getMap(id), scene, camera, renderer);
   post.setLight(current.light.dir, current.light.color, current.light.rays);
+  refreshLook();
   look.yaw = 0;
   look.pitch = 0;
   look.apply();
@@ -278,4 +283,4 @@ renderer.setAnimationLoop(() => {
   post.render(dt, post.quality.haze ? fire.heatPoints() : null);
 });
 
-if (new URLSearchParams(location.search).has('debug')) window.__game = { post, game, fire, lightning, quake, tk, combo, dust, shake, sound, recorder, get lastSlice() { return lastSlice; }, tracker, gestures, look, scene, camera, renderer, startMap, get current() { return current; } };
+if (new URLSearchParams(location.search).has('debug')) window.__game = { post, cinematic, game, fire, lightning, quake, tk, combo, dust, shake, sound, recorder, get lastSlice() { return lastSlice; }, tracker, gestures, look, scene, camera, renderer, startMap, get current() { return current; } };
